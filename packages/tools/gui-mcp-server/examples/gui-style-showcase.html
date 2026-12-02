@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Babylon GUI: phong cách UI game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Chakra+Petch:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: bản spec của một studio game, nói gọn, chỉ thẳng vào thứ bấm được.
+   IDEA: một "style sheet chơi được": mỗi mục trong bảng phong cách là một cảnh game đang chạy.
+   PICTURE: khung WebGL Babylon.js, GUI thật của repo đè lên một đấu trường pha lê.
+   COLOUR and TYPE: màu lấy từ mẫu repo (đêm #1A1A2E/#16213E, nhấn #E94560); Chakra Petch + Be Vietnam Pro.
+   LAYOUT: tab trên cùng, khung chơi lớn bên trái, ghi chú bên phải, bảng token rút ra ở dưới. */
+:root{color-scheme:dark;--bg:#12121f;--panel:#1A1A2E;--card:#16213E;--ink:#ECEDF6;--mute:#A6A9C4;--line:#2B2D48;--acc:#E94560;--gold:#FFD54A}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Chakra Petch","Be Vietnam Pro",sans-serif;font-weight:700;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:24px}h3{font-size:16px;margin:18px 0 8px;color:var(--gold)}
+code{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--card);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{max-width:70ch;color:var(--mute);margin:14px 0 0}
+.tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 12px;scrollbar-width:thin}
+.tabs button{flex:none;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 15px "Be Vietnam Pro",sans-serif;cursor:pointer}
+.tabs button:hover{border-color:var(--acc)}
+.tabs button[aria-selected=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+.fig{position:relative;height:clamp(420px,68vh,720px);border-radius:16px;overflow:hidden;background:#0d0e18;border:1px solid var(--line);box-shadow:0 24px 60px -30px #E9456066}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+.load{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);background:radial-gradient(circle at 50% 60%,#1d1f3a,#0d0e18 70%)}
+.notes{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px 22px}
+.notes .src{color:var(--mute);font-size:14px;margin:8px 0 0}
+.notes ul{margin:0;padding-left:20px}.notes li{margin:4px 0}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;background:var(--card);border-radius:20px;padding:3px 10px 3px 4px;white-space:nowrap}
+.chip i,.sw i{display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid #ffffff33}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:600;min-height:32px}
+pre{max-height:280px;overflow:auto;background:#0d0e18;border-radius:10px;padding:12px;font:12px/1.45 ui-monospace,Menlo,Consolas,monospace;color:#cfd2ea}
+.copy{min-height:36px;padding:0 14px;border-radius:8px;border:0;background:var(--acc);color:#fff;font:600 14px "Be Vietnam Pro",sans-serif;cursor:pointer;margin:8px 0}
+.tokens{background:var(--panel);border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:8px}
+.sw{list-style:none;margin:0;padding:0}
+.sw li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.sw .dots{display:flex;gap:3px;align-items:center;grid-row:span 2}
+.sw b{font-weight:600}.sw small{color:var(--mute);font-size:13px}
+.radii{display:flex;flex-wrap:wrap;gap:12px}
+.radii div{width:56px;text-align:center;font-size:13px;color:var(--mute)}
+.radii span{display:block;width:56px;height:44px;background:var(--card);border:2px solid #555;margin-bottom:4px}
+.type p{margin:0 0 6px;font-family:Arial,Helvetica,sans-serif;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.type small{font:13px "Be Vietnam Pro",sans-serif;color:var(--mute);margin-left:8px}
+.rules{margin:0;padding-left:20px}.rules li{margin:6px 0}
+.bug{margin:28px 0 0;padding:16px 18px 10px;border-radius:12px;background:#E9456018;border:1px solid #E9456055;max-width:80ch}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:900px){.stage{grid-template-columns:minmax(0,1fr)}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.fig{height:min(76vh,580px)}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>Phong cách UI game của Babylon.js</h1>
+    <p class="lede">Repo này dựng giao diện game bằng <b>Babylon GUI</b>: control vẽ thẳng lên canvas WebGL, đè trên cảnh 3D. Khung dưới nạp nguyên 5 mẫu JSON trong <code>packages/tools/gui-mcp-server/examples</code>, thêm bộ control 2D và GUI 3D. Bạn bấm, kéo và gõ được mọi thứ trong khung.</p>
+  </div>
+</header>
+
+<main class="band" style="padding-top:0">
+  <div class="wrap">
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Các màn mẫu"></nav>
+    <div class="stage">
+      <div class="fig" id="fig">
+        <canvas id="c" aria-label="Cảnh 3D Babylon.js có giao diện GUI"></canvas>
+        <div class="load" id="load">Đang tải Babylon.js 9.36 và gói GUI (khoảng 2 MB)…</div>
+      </div>
+      <aside class="notes" id="notes" aria-live="polite"></aside>
+    </div>
+  </div>
+</main>
+
+<section class="band tokens">
+  <div class="wrap">
+    <h2>Bộ quy tắc rút ra từ 5 mẫu</h2>
+    <div class="cols">
+      <div><h3>Màu và vai trò</h3><ul class="sw" id="pal"></ul></div>
+      <div><h3>Bo góc (cornerRadius, px)</h3><div class="radii" id="radii"></div>
+        <h3>Cỡ chữ (font mặc định Arial)</h3><div class="type" id="type"></div></div>
+      <div><h3>Bố cục</h3><ul class="rules" id="rules"></ul></div>
+    </div>
+    <div class="bug"><b>Hai lỗi trong file mẫu, tìm thấy khi dựng trang này</b> (trang đã tự vá khi nạp, file gốc giữ nguyên):
+      <ul class="rules">
+        <li><code>GameHUD.json</code> ghi nền thanh máu là <code>"linear-gradient(#4CAF50, #66BB6A)"</code>. Đây là cú pháp CSS, canvas 2D không hiểu nên lõi thanh máu không có màu. Trang thay bằng <code>BABYLON.GUI.LinearGradient</code> qua <code>backgroundGradient</code>.</li>
+        <li>Các StackPanel thiếu cờ <code>manualWidth</code>/<code>manualHeight</code>. Khi nạp, hàng ngang bỏ qua chiều cao đã đặt, nên nút Apply/Cancel, Delete/Cancel, ô Fullscreen và Remember me bị đẩy ra ngoài và bị cắt mất. MCP server (<code>gui-mcp-server/src</code>) không ghi hai cờ này khi xuất JSON.</li>
+      </ul></div>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">Engine: Babylon.js 9.36.0 và babylonjs-gui 9.36.0 tải từ cdn.jsdelivr.net. Điểm số, số liệu dashboard và chữ tiếng Anh trong khung là dữ liệu mẫu có sẵn trong các file JSON của repo.</div>
+</footer>
+
+<script type="application/json" id="samples">{"GameHUD":{"root":{"name":"root","className":"Container","children":[{"name":"topBar","className":"Rectangle","width":"1","height":"60px","verticalAlignment":0,"background":"rgba(0,0,0,0.6)","thickness":0,"children":[{"name":"topStack","className":"StackPanel","isVertical":false,"width":"1","height":"1","children":[{"name":"scoreLabel","className":"TextBlock","text":"Score: 12500","color":"gold","fontSize":"28px","width":"200px"},{"name":"levelLabel","className":"TextBlock","text":"Level 7","color":"white","fontSize":"22px","width":"100px"}]}]},{"name":"healthFrame","className":"Rectangle","width":"300px","height":"30px","left":"20px","top":"-20px","verticalAlignment":1,"horizontalAlignment":0,"background":"#333","cornerRadius":5,"children":[{"name":"healthFill","className":"Rectangle","width":"0.75","height":"1","horizontalAlignment":0,"background":"linear-gradient(#4CAF50, #66BB6A)","thickness":0},{"name":"healthText","className":"TextBlock","text":"75/100","color":"white","fontSize":"14px"}]},{"name":"minimapFrame","className":"Rectangle","width":"200px","height":"200px","left":"-20px","top":"-20px","verticalAlignment":1,"horizontalAlignment":1,"background":"rgba(0,0,0,0.5)","thickness":2,"color":"#888"}]},"width":1920,"height":1080},"SettingsPanel":{"root":{"name":"root","className":"Container","children":[{"name":"overlay","className":"Rectangle","width":"1","height":"1","background":"rgba(0,0,0,0.7)","thickness":0,"children":[{"name":"dialog","className":"Rectangle","width":"500px","height":"600px","background":"#2D2D2D","cornerRadius":15,"thickness":2,"color":"#555","children":[{"name":"title","className":"TextBlock","text":"⚙ Settings","color":"white","fontSize":"24px","top":"-240px"},{"name":"options","className":"StackPanel","isVertical":true,"width":"400px","top":"-100px","children":[{"name":"volLabel","className":"TextBlock","text":"Volume","color":"#BBB","fontSize":"16px","height":"30px"},{"name":"volSlider","className":"Slider","minimum":0,"maximum":100,"value":75,"step":5,"height":"30px","color":"#4CAF50"},{"name":"brightLabel","className":"TextBlock","text":"Brightness","color":"#BBB","fontSize":"16px","height":"30px"},{"name":"brightSlider","className":"Slider","minimum":0,"maximum":100,"value":50,"height":"30px","color":"#2196F3"},{"name":"fsRow","className":"StackPanel","isVertical":false,"height":"30px","children":[{"name":"fsCb","className":"Checkbox","isChecked":false,"width":"20px","height":"20px","color":"#4CAF50"},{"name":"fsLabel","className":"TextBlock","text":"Fullscreen","color":"white","fontSize":"16px","width":"150px"}]}]},{"name":"btnRow","className":"StackPanel","isVertical":false,"top":"240px","height":"50px","children":[{"name":"applyBtn","className":"Button","width":"120px","height":"40px","background":"#4CAF50","color":"white","textBlockName":"applyBtn_text","children":[{"name":"applyBtn_text","className":"TextBlock","text":"Apply"}]},{"name":"cancelBtn","className":"Button","width":"120px","height":"40px","background":"#666","color":"white","textBlockName":"cancelBtn_text","children":[{"name":"cancelBtn_text","className":"TextBlock","text":"Cancel"}]}]}]}]}]},"width":1920,"height":1080},"LoginForm":{"root":{"name":"root","className":"Container","children":[{"name":"bg","className":"Rectangle","width":"1","height":"1","background":"#1A1A2E","thickness":0,"children":[{"name":"card","className":"Rectangle","width":"400px","height":"450px","background":"#16213E","cornerRadius":20,"thickness":1,"color":"#333","children":[{"name":"formStack","className":"StackPanel","isVertical":true,"width":"320px","children":[{"name":"logo","className":"TextBlock","text":"🔐 Welcome Back","color":"#E94560","fontSize":"28px","height":"60px"},{"name":"userLabel","className":"TextBlock","text":"Username","color":"#AAA","fontSize":"14px","height":"25px","horizontalAlignment":0},{"name":"userInput","className":"InputText","placeholderText":"Enter username...","placeholderColor":"#555","color":"white","background":"#0F3460","height":"40px","width":"1"},{"name":"passLabel","className":"TextBlock","text":"Password","color":"#AAA","fontSize":"14px","height":"25px","horizontalAlignment":0},{"name":"passInput","className":"InputPassword","placeholderText":"Enter password...","placeholderColor":"#555","color":"white","background":"#0F3460","height":"40px","width":"1"},{"name":"rememberRow","className":"StackPanel","isVertical":false,"height":"30px","children":[{"name":"rememberCb","className":"Checkbox","isChecked":false,"width":"20px","height":"20px","color":"#E94560"},{"name":"rememberLabel","className":"TextBlock","text":"Remember me","color":"#AAA","fontSize":"14px","width":"120px"}]},{"name":"loginBtn","className":"Button","width":"1","height":"45px","background":"#E94560","color":"white","cornerRadius":8,"textBlockName":"loginBtn_text","children":[{"name":"loginBtn_text","className":"TextBlock","text":"Log In"}]}]}]}]}]},"width":1920,"height":1080},"ConfirmationDialog":{"root":{"name":"root","className":"Container","children":[{"name":"overlay","className":"Rectangle","width":"1","height":"1","background":"rgba(0,0,0,0.5)","thickness":0,"children":[{"name":"box","className":"Rectangle","width":"450px","height":"250px","background":"white","cornerRadius":12,"thickness":0,"children":[{"name":"icon","className":"TextBlock","text":"⚠️","fontSize":"48px","top":"-60px"},{"name":"title","className":"TextBlock","text":"Delete Item?","color":"#333","fontSize":"22px","top":"-10px"},{"name":"message","className":"TextBlock","text":"This action cannot be undone. Are you sure you want to delete this item?","color":"#666","fontSize":"14px","textWrapping":1,"width":"380px","top":"30px"},{"name":"btnRow","className":"StackPanel","isVertical":false,"top":"80px","height":"45px","children":[{"name":"deleteBtn","className":"Button","width":"120px","height":"40px","background":"#F44336","color":"white","cornerRadius":6,"textBlockName":"deleteBtn_text","children":[{"name":"deleteBtn_text","className":"TextBlock","text":"Delete"}]},{"name":"cancelBtn","className":"Button","width":"120px","height":"40px","background":"#E0E0E0","color":"#333","cornerRadius":6,"textBlockName":"cancelBtn_text","children":[{"name":"cancelBtn_text","className":"TextBlock","text":"Cancel"}]}]}]}]}]},"width":1920,"height":1080},"GridDashboard":{"root":{"name":"root","className":"Container","children":[{"name":"mainGrid","className":"Grid","rows":[{"value":60,"unit":1},{"value":0.5,"unit":0},{"value":0.5,"unit":0}],"columns":[{"value":0.5,"unit":0},{"value":0.5,"unit":0}],"tags":["0:0","1:0","1:1","2:0","2:1"],"rowCount":3,"columnCount":2,"children":[{"name":"header","className":"Rectangle","background":"#1976D2","thickness":0,"children":[{"name":"headerText","className":"TextBlock","text":"📊 Dashboard","color":"white","fontSize":"24px"}]},{"name":"usersCard","className":"Rectangle","background":"#E91E63","cornerRadius":10,"thickness":0,"width":"0.9","height":"0.85","children":[{"name":"usersStack","className":"StackPanel","isVertical":true,"children":[{"name":"usersValue","className":"TextBlock","text":"1,234","color":"white","fontSize":"36px","height":"50px"},{"name":"usersLabel","className":"TextBlock","text":"Active Users","color":"rgba(255,255,255,0.8)","fontSize":"16px","height":"25px"}]}]},{"name":"ordersCard","className":"Rectangle","background":"#FF9800","cornerRadius":10,"thickness":0,"width":"0.9","height":"0.85","children":[{"name":"ordersStack","className":"StackPanel","isVertical":true,"children":[{"name":"ordersValue","className":"TextBlock","text":"567","color":"white","fontSize":"36px","height":"50px"},{"name":"ordersLabel","className":"TextBlock","text":"Orders Today","color":"rgba(255,255,255,0.8)","fontSize":"16px","height":"25px"}]}]},{"name":"revenueCard","className":"Rectangle","background":"#4CAF50","cornerRadius":10,"thickness":0,"width":"0.9","height":"0.85","children":[{"name":"revenueStack","className":"StackPanel","isVertical":true,"children":[{"name":"revenueValue","className":"TextBlock","text":"$12,345","color":"white","fontSize":"36px","height":"50px"},{"name":"revenueLabel","className":"TextBlock","text":"Revenue","color":"rgba(255,255,255,0.8)","fontSize":"16px","height":"25px"}]}]},{"name":"errorsCard","className":"Rectangle","background":"#9C27B0","cornerRadius":10,"thickness":0,"width":"0.9","height":"0.85","children":[{"name":"errorsStack","className":"StackPanel","isVertical":true,"children":[{"name":"errorsValue","className":"TextBlock","text":"0.2%","color":"white","fontSize":"36px","height":"50px"},{"name":"errorsLabel","className":"TextBlock","text":"Error Rate","color":"rgba(255,255,255,0.8)","fontSize":"16px","height":"25px"}]}]}]}]},"width":1920,"height":1080}}</script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs@9.36.0/babylon.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/babylonjs-gui@9.36.0/babylon.gui.min.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const SAMPLES = JSON.parse($('#samples').textContent);
+const EX = 'packages/tools/gui-mcp-server/examples/';
+const TABS = [
+  {id:'hud', name:'Game HUD', src:EX+'GameHUD.json', json:'GameHUD',
+   play:['Bấm pha lê vàng: +150 điểm, nghe tiếng "ting". Mỗi 1000 điểm lên một level.','Bấm quả cầu đỏ: mất 25 máu, màn hình chớp đỏ. Máu tự hồi dần.','Kéo để xoay camera. Minimap góc phải dưới bám theo pha lê, quả cầu đỏ và vị trí camera (vòng trắng).'],
+   style:['Thanh trên cùng là dải đen trong suốt rgba(0,0,0,.6) cao 60px, điểm số màu gold 28px.','Thanh máu bo góc 5, khung #333, lõi xanh lá chuyển #4CAF50 → #66BB6A, chữ 14px ở giữa.','Neo góc bằng hằng số căn lề (0 = trái/trên, 1 = phải/dưới) cộng lệch 20px vào trong.'],
+   sw:['rgba(0,0,0,.6)','gold','#333','#4CAF50','#66BB6A','#888']},
+  {id:'tuy-chon', name:'Cài đặt', src:EX+'SettingsPanel.json', json:'SettingsPanel',
+   play:['Kéo Volume: chỉnh âm lượng tiếng "ting" khi bắn pha lê ở tab Game HUD.','Kéo Brightness: độ sáng cả cảnh 3D đổi ngay.','Apply lưu lại; Cancel trả về giá trị đã lưu; Fullscreen bật toàn màn hình nếu trình xem cho phép.'],
+   style:['Lớp phủ đen 70% làm mờ cảnh, hộp thoại #2D2D2D bo góc 15, viền 2px #555.','Mỗi thanh trượt mang màu theo chức năng: xanh lá cho âm thanh, xanh dương cho hình ảnh.','Hai nút cùng cỡ 120×40: nút chính có màu, nút phụ xám #666.'],
+   sw:['rgba(0,0,0,.7)','#2D2D2D','#555','#BBB','#4CAF50','#2196F3','#666']},
+  {id:'dang-nhap', name:'Đăng nhập', src:EX+'LoginForm.json', json:'LoginForm',
+   play:['Bấm vào ô Username rồi gõ tên. Bấm ô Password để chuyển ô.','Nhấn Enter hoặc bấm Log In: để trống thì ô báo đỏ, có tên thì được chào.','Trên điện thoại, bàn phím ảo VirtualKeyboard của Babylon hiện ra khi chạm vào ô.'],
+   style:['Ba tầng xanh đêm: nền #1A1A2E, thẻ #16213E, ô nhập #0F3460.','Một màu nhấn duy nhất #E94560 cho tiêu đề, checkbox và nút chính.','Thẻ bo góc 20, nút bo 8, nhãn #AAA cỡ 14px căn trái.'],
+   sw:['#1A1A2E','#16213E','#0F3460','#E94560','#AAA','#555']},
+  {id:'hop-thoai', name:'Hộp thoại', src:EX+'ConfirmationDialog.json', json:'ConfirmationDialog',
+   play:['Delete: viên pha lê đang chọn ở giữa cảnh vỡ tan.','Cancel: đóng hộp thoại mà không làm gì.','Nút dưới cùng mở lại hộp thoại hoặc hoàn tác.'],
+   style:['Mẫu sáng duy nhất trong bộ: hộp trắng bo 12 trên lớp phủ đen 50%.','Nút nguy hiểm đỏ #F44336, nút huỷ xám nhạt #E0E0E0 chữ #333.','Biểu tượng ⚠️ 48px làm điểm nhìn, thông điệp #666 tự xuống dòng (textWrapping).'],
+   sw:['rgba(0,0,0,.5)','white','#333','#666','#F44336','#E0E0E0']},
+  {id:'so-lieu', name:'Bảng số liệu', src:EX+'GridDashboard.json', json:'GridDashboard',
+   play:['Số liệu đếm lên khi mở tab rồi nhảy theo thời gian thực.','Kéo vào khe giữa các thẻ để xoay cảnh phía sau.','Thu hẹp cửa sổ: Grid co giãn theo tỉ lệ 50/50.'],
+   style:['Grid 3 hàng × 2 cột: hàng đầu cố định 60px, hai hàng sau mỗi hàng 50%.','Thẻ màu đặc kiểu Material: hồng #E91E63, cam #FF9800, xanh #4CAF50, tím #9C27B0.','Số 36px trắng, nhãn trắng 80% cỡ 16px, thẻ bo 10, rộng 90% ô.'],
+   sw:['#1976D2','#E91E63','#FF9800','#4CAF50','#9C27B0']},
+  {id:'bo-control', name:'Bộ control', src:'Dựng bằng code trong trang này, theo đúng bảng màu của 5 mẫu', json:null,
+   play:['ColorPicker: đổi màu toàn bộ pha lê trong cảnh.','RadioButton Độ khó: đổi tốc độ xoay của pha lê; Slider: tốc độ camera tự quay.','Gõ tên vào InputText: avatar tròn (Ellipse) đổi chữ cái đầu. Checkbox bật/tắt phát sáng và sàn lưới.'],
+   style:['Những control 5 mẫu chưa dùng: RadioButton, ColorPicker, ScrollViewer, Ellipse.','Panel dùng lại kiểu hộp Cài đặt: #2D2D2D, bo 15, viền #555.','Thanh cuộn và radio dùng màu nhấn #E94560 của mẫu Đăng nhập.'],
+   sw:['#2D2D2D','#555','#E94560','#4CAF50','#2196F3','#666']},
+  {id:'gui-3d', name:'GUI 3D', src:'Dựng bằng code: GUI3DManager, CylinderPanel, HolographicButton', json:null,
+   play:['Bấm các nút HolographicButton đặt trong không gian 3D.','Rê chuột qua nút để thấy viền sáng Fluent bám theo con trỏ.','Kéo nhẹ để xoay camera (đã giới hạn góc).'],
+   style:['Gói gui còn có GUI 3D kiểu Mixed Reality: nút holographic, panel cong.','CylinderPanel xếp nút trên mặt trụ quanh người chơi, 2 hàng × 4 cột (4 × 2 trên màn hẹp).','Vật liệu Fluent vẽ hoàn toàn bằng shader, không cần ảnh ngoài.'],
+   sw:['#000000cc','white','#E94560']}
+];
+const PAL = [
+  [['#1A1A2E'],'Nền đêm','LoginForm: bg'],[['#16213E'],'Thẻ nổi','LoginForm: card'],[['#0F3460'],'Ô nhập','LoginForm: input'],
+  [['#2D2D2D'],'Hộp thoại tối','SettingsPanel: dialog'],[['#E94560'],'Nhấn chính','Tiêu đề, nút, checkbox'],[['gold'],'Điểm số','GameHUD: score'],
+  [['#4CAF50','#66BB6A'],'Tích cực','Máu, Apply, slider âm lượng'],[['#2196F3','#1976D2'],'Thông tin','Slider độ sáng, header dashboard'],
+  [['#F44336'],'Nguy hiểm','Nút Delete'],[['#E0E0E0','#666'],'Nút phụ','Cancel sáng và tối'],
+  [['#E91E63','#FF9800','#9C27B0'],'Thẻ số liệu','GridDashboard'],[['rgba(0,0,0,.5)','rgba(0,0,0,.7)'],'Lớp phủ 50–70%','Sau mọi hộp thoại, thanh HUD']
+];
+const RADII = [[5,'thanh máu'],[6,'nút xác nhận'],[8,'nút đăng nhập'],[10,'thẻ số'],[12,'hộp xác nhận'],[15,'bảng cài đặt'],[20,'thẻ đăng nhập']];
+const TYPE = [[14,'nhãn, thông điệp'],[16,'tuỳ chọn, nhãn thẻ'],[22,'tiêu đề hộp, Level'],[24,'tiêu đề màn'],[28,'điểm số, logo'],[36,'con số lớn'],[48,'biểu tượng']];
+const RULES = ['Mỗi mẫu vẽ trên khung chuẩn 1920×1080; kích thước tính bằng px, còn "1" hoặc "0.9" là phần trăm của khung cha.',
+  'Căn lề bằng số: 0 = trái/trên, 1 = phải/dưới, mặc định là giữa. Phần tử góc màn hình = căn lề + left/top ±20px.',
+  'Hàng ngang dùng StackPanel (isVertical: false); bố cục nhiều ô dùng Grid với hàng px cố định và hàng % co giãn.',
+  'Nút = Button chứa một TextBlock con (textBlockName), thường không viền (thickness 0).',
+  'Không đổi font: phân cấp bằng cỡ chữ và độ sáng chữ (#333/#666 trên nền sáng, #AAA/#BBB trên nền tối).',
+  'Hộp thoại luôn nằm trên một Rectangle phủ kín màn hình màu đen 50–70%.'];
+
+$('#pal').innerHTML = PAL.map(([cs,role,src]) => `<li><span class="dots">${cs.map(c=>`<i style="background:${c}"></i>`).join('')}</span><b>${role} <small>${cs.join(' · ')}</small></b><small>${src}</small></li>`).join('');
+$('#radii').innerHTML = RADII.map(([r,s]) => `<div><span style="border-radius:${r}px"></span>${r} · ${s}</div>`).join('');
+$('#type').innerHTML = TYPE.map(([n,s]) => `<p style="font-size:${n}px">Aa 12500<small>${n}px · ${s}</small></p>`).join('');
+$('#rules').innerHTML = RULES.map(r => `<li>${r}</li>`).join('');
+$('#tabs').innerHTML = TABS.map(t => `<button role="tab" id="tab-${t.id}" data-id="${t.id}" aria-selected="false">${t.name}</button>`).join('');
+
+let current = null, builders = null;
+function notes(t){
+  const n = $('#notes');
+  n.innerHTML = `<h2>${t.name}</h2><p class="src">${t.json ? 'Nguồn: <code>'+t.src+'</code>' : t.src}</p>
+    <h3>Thử ngay</h3><ul>${t.play.map(s=>`<li>${s}</li>`).join('')}</ul>
+    <h3>Điểm phong cách</h3><ul>${t.style.map(s=>`<li>${s}</li>`).join('')}</ul>
+    <div class="chips">${t.sw.map(c=>`<span class="chip"><i style="background:${c}"></i>${c}</span>`).join('')}</div>
+    ${t.json ? '<details><summary>Xem JSON gốc</summary><button class="copy" type="button">Sao chép JSON</button><pre></pre></details>' : ''}`;
+  if (t.json) {
+    const pre = n.querySelector('pre'), cp = n.querySelector('.copy');
+    pre.textContent = JSON.stringify(SAMPLES[t.json], null, 2);
+    cp.addEventListener('click', () => {
+      Promise.resolve().then(() => navigator.clipboard.writeText(pre.textContent))
+        .then(() => cp.textContent = 'Đã chép', () => cp.textContent = 'Trình xem chặn sao chép, hãy bôi đen để chép');
+    });
+  }
+}
+function show(id){
+  const t = TABS.find(x => x.id === id) || TABS[0];
+  current = t.id;
+  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', b.dataset.id === t.id);
+  notes(t);
+  if (builders) { try { builders[t.id](); } catch (e) { console.error(e); } }
+}
+$('#tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (location.hash.slice(1) !== b.dataset.id) location.hash = b.dataset.id; else show(b.dataset.id);
+});
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+
+const load = $('#load');
+if (!window.BABYLON || !BABYLON.GUI) {
+  load.textContent = 'Không tải được Babylon.js từ cdn.jsdelivr.net. Kiểm tra kết nối mạng rồi tải lại trang.';
+  show(location.hash.slice(1));
+} else {
+  const B = BABYLON, G = B.GUI, V3 = B.Vector3, C3 = B.Color3;
+  const fig = $('#fig'), canvas = $('#c');
+  const engine = new B.Engine(canvas, true, {stencil:true}, false);
+  engine.setHardwareScalingLevel(1 / Math.min(window.devicePixelRatio || 1, 2));
+  const scene = new B.Scene(engine);
+  const NIGHT = C3.FromHexString('#0d0e18');
+  scene.clearColor = NIGHT.toColor4(1);
+  scene.fogMode = B.Scene.FOGMODE_EXP2; scene.fogDensity = .02; scene.fogColor = NIGHT;
+  const cam = new B.ArcRotateCamera('cam', -Math.PI/2.6, 1.08, 21, new V3(0,1,0), scene);
+  cam.lowerRadiusLimit = 5; cam.upperRadiusLimit = 32; cam.upperBetaLimit = 1.45; cam.minZ = .1;
+  cam.attachControl(canvas, true);
+  cam.inputs.removeByType('ArcRotateCameraMouseWheelInput');
+  cam.useAutoRotationBehavior = true;
+  cam.autoRotationBehavior.idleRotationSpeed = .12;
+  cam.autoRotationBehavior.idleRotationWaitTime = 2500;
+  const hemi = new B.HemisphericLight('h', new V3(0,1,0), scene);
+  hemi.groundColor = C3.FromHexString('#2a1030');
+  const glow = new B.GlowLayer('glow', scene);
+  const st = {score:12500, level:7, hp:75, vol:75, bright:50, spin:1};
+  const light = () => { hemi.intensity = .25 + st.bright/100*1.3; glow.intensity = .35 + st.bright/100*.7; };
+  light();
+
+  let mn = 0;
+  const mat = (diff, em) => { const m = new B.StandardMaterial('m'+(mn++), scene); m.diffuseColor = C3.FromHexString(diff); m.emissiveColor = C3.FromHexString(em); m.specularColor = new C3(.15,.15,.15); return m; };
+  // sàn lưới vẽ bằng DynamicTexture
+  const gt = new B.DynamicTexture('gt', 512, scene, true), gx = gt.getContext();
+  gx.fillStyle = '#0d0e18'; gx.fillRect(0,0,512,512); gx.strokeStyle = 'rgba(233,69,96,.38)'; gx.lineWidth = 3;
+  for (let i = 0; i <= 512; i += 64) { gx.beginPath(); gx.moveTo(i,0); gx.lineTo(i,512); gx.moveTo(0,i); gx.lineTo(512,i); gx.stroke(); }
+  gt.update(); gt.wrapU = gt.wrapV = B.Texture.WRAP_ADDRESSMODE; gt.uScale = gt.vScale = 4; gt.anisotropicFilteringLevel = 8;
+  const ground = B.MeshBuilder.CreateGround('ground', {width:64, height:64}, scene);
+  const gm = new B.StandardMaterial('gm', scene); gm.disableLighting = true; gm.diffuseColor = C3.Black(); gm.specularColor = C3.Black(); gm.emissiveTexture = gt; ground.material = gm; glow.addExcludedMesh(ground);
+  const ring = B.MeshBuilder.CreateTorus('ring', {diameter:20, thickness:.12, tessellation:96}, scene);
+  ring.position.y = .06; ring.material = mat('#000000', '#E94560');
+  const pillar = mat('#1c1d33', '#06060c'), capA = mat('#000000', '#E94560'), capB = mat('#000000', '#FFC93C');
+  for (let i = 0; i < 10; i++) {
+    const a = i/10*Math.PI*2, h = 3 + (i*7)%5, x = Math.cos(a)*17, z = Math.sin(a)*17;
+    const p = B.MeshBuilder.CreateBox('p'+i, {width:1.4, depth:1.4, height:h}, scene); p.position.set(x, h/2, z); p.material = pillar;
+    const c = B.MeshBuilder.CreateBox('c'+i, {width:1.5, depth:1.5, height:.14}, scene); c.position.set(x, h+.07, z); c.material = i%2 ? capB : capA;
+  }
+  for (const m of scene.meshes) m.isPickable = false;
+
+  const spot = () => { const a = Math.random()*Math.PI*2, r = 3 + Math.random()*6; return new V3(Math.cos(a)*r, 1 + Math.random()*1.8, Math.sin(a)*r); };
+  const gemMat = mat('#3a2a00', '#FFC93C'), hazMat = mat('#330000', '#F44336');
+  const items = [];
+  for (let i = 0; i < 10; i++) {
+    const gem = i < 7;
+    const m = gem ? B.MeshBuilder.CreatePolyhedron('gem'+i, {type:1, size:.42}, scene) : B.MeshBuilder.CreateIcoSphere('haz'+i, {radius:.5, subdivisions:1, flat:true}, scene);
+    m.material = gem ? gemMat : hazMat;
+    const it = {m, kind: gem ? 'gem' : 'haz', home: spot(), ph: Math.random()*6, s:1, big:1, anim:null, after:null, fixed:false};
+    m.position.copyFrom(it.home); items.push(it);
+  }
+  const gems = items.filter(x => x.kind === 'gem');
+
+  // hạt nổ: texture tròn mờ vẽ bằng canvas
+  const pt = new B.DynamicTexture('pt', 64, scene, false), px = pt.getContext(), rg = px.createRadialGradient(32,32,0,32,32,32);
+  rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); px.fillStyle = rg; px.fillRect(0,0,64,64); pt.hasAlpha = true; pt.update();
+  function burst(pos, hex){
+    const ps = new B.ParticleSystem('burst', 90, scene);
+    ps.particleTexture = pt; ps.emitter = pos.clone(); ps.createSphereEmitter(.3);
+    ps.color1 = C3.FromHexString(hex).toColor4(1); ps.color2 = new B.Color4(1,1,1,1); ps.colorDead = new B.Color4(0,0,0,0);
+    ps.minSize = .08; ps.maxSize = .26; ps.minLifeTime = .3; ps.maxLifeTime = .8; ps.minEmitPower = 2; ps.maxEmitPower = 5;
+    ps.gravity = new V3(0,-5,0); ps.blendMode = B.ParticleSystem.BLENDMODE_ADD; ps.manualEmitCount = 70;
+    ps.targetStopDuration = 1; ps.disposeOnStop = true; ps.start();
+  }
+  let ac = null;
+  function blip(freq, dur = .1){
+    if (!st.vol) return;
+    try {
+      ac = ac || new (window.AudioContext || window.webkitAudioContext)();
+      if (ac.state === 'suspended') ac.resume();
+      const o = ac.createOscillator(), g = ac.createGain(), t0 = ac.currentTime;
+      o.type = 'triangle'; o.frequency.value = freq;
+      g.gain.setValueAtTime(st.vol/100*.18, t0); g.gain.exponentialRampToValueAtTime(.0001, t0 + dur);
+      o.connect(g).connect(ac.destination); o.start(t0); o.stop(t0 + dur);
+    } catch (e) { /* âm thanh bị chặn: bỏ qua */ }
+  }
+
+  let ui = null, tick = null, onPick = null, cleanup = [], shake = 0, narrow = false;
+  const camHome = () => { cam.target = new V3(0,1,0); cam.beta = 1.08; cam.radius = 21; };
+  function freshUI(){
+    cleanup.forEach(f => f()); cleanup = []; tick = null; onPick = null;
+    if (ui) ui.dispose();
+    ui = G.AdvancedDynamicTexture.CreateFullscreenUI('ui', true, scene);
+    fitUI(); return ui;
+  }
+  // useSmallestIdeal so sánh theo khung cửa sổ, không theo canvas: tự chọn cạnh để mẫu luôn lọt khung
+  function fitUI(){
+    if (!ui) return;
+    const W = narrow ? 600 : 1280, H = 760;
+    if (fig.clientWidth/Math.max(1, fig.clientHeight) < W/H) { ui.idealHeight = 0; ui.idealWidth = W; } else { ui.idealWidth = 0; ui.idealHeight = H; }
+  }
+  // JSON mẫu không ghi manualWidth/manualHeight nên StackPanel ngang bỏ qua chiều cao đã đặt: bổ sung trước khi nạp
+  const fixStacks = n => { if (n.className === 'StackPanel') { n.manualWidth = 'width' in n; n.manualHeight = 'height' in n; } (n.children || []).forEach(fixStacks); return n; };
+  const loadSample = name => { const j = SAMPLES[name]; freshUI().parseSerializedObject({width: j.width, height: j.height, root: fixStacks(JSON.parse(JSON.stringify(j.root)))}); };
+  const by = n => ui.getControlByName(n);
+  function fade(ctrl, life, step){
+    const host = ui; let left = life;
+    const o = scene.onBeforeRenderObservable.add(() => {
+      left -= engine.getDeltaTime()/1000;
+      if (host !== ui || left <= 0) { scene.onBeforeRenderObservable.remove(o); try { ctrl.dispose(); } catch (e) {} return; }
+      step(ctrl, left, life);
+    });
+  }
+  const tb = (text, size = 16, color = 'white', h) => { const t = new G.TextBlock(); t.text = text; t.fontSize = size+'px'; t.color = color; if (h) t.height = h; return t; };
+  function toast(msg, color = 'white'){
+    const r = new G.Rectangle(); r.adaptWidthToChildren = true; r.height = '48px'; r.cornerRadius = 8; r.thickness = 0;
+    r.background = 'rgba(15,52,96,.94)'; r.verticalAlignment = 1; r.top = '-110px'; r.isHitTestVisible = false;
+    const t = tb(msg, 18, color); t.resizeToFit = true; t.paddingLeft = t.paddingRight = '24px'; r.addControl(t); ui.addControl(r);
+    fade(r, 2.2, (c, left) => { c.alpha = Math.min(1, left*3); });
+  }
+  function vkb(inputs){
+    for (const i of inputs) i.disableMobilePrompt = true;
+    if (!matchMedia('(pointer: coarse)').matches) return;
+    const kb = G.VirtualKeyboard.CreateDefaultLayout('kb'); kb.verticalAlignment = 1; ui.addControl(kb);
+    for (const i of inputs) kb.connect(i);
+  }
+
+  scene.onPointerObservable.add(pi => {
+    if (pi.type !== B.PointerEventTypes.POINTERTAP || !onPick) return;
+    const p = pi.pickInfo; if (!p || !p.hit) return;
+    const it = items.find(x => x.m === p.pickedMesh); if (it && !it.anim) onPick(it);
+  });
+
+  scene.onBeforeRenderObservable.add(() => {
+    const dt = Math.min(engine.getDeltaTime()/1000, .1), t = performance.now()/1000;
+    for (const it of items) {
+      it.m.rotation.y += dt*st.spin*(it.kind === 'gem' ? 1.3 : -.7);
+      if (!it.fixed) it.m.position.y = it.home.y + Math.sin(t*1.6 + it.ph)*.18;
+      if (it.anim === 'out') {
+        it.s -= dt*5;
+        if (it.s <= 0) { it.s = 0; it.anim = null;
+          if (it.after === 'respawn') { it.home = spot(); it.m.position.copyFrom(it.home); it.anim = 'in'; } else it.m.setEnabled(false); }
+      } else if (it.anim === 'in') { it.s = Math.min(1, it.s + dt*3); if (it.s >= 1) it.anim = null; }
+      const k = it.s*it.big*(it.kind === 'haz' ? 1 + Math.sin(t*5 + it.ph)*.08 : 1);
+      it.m.scaling.set(k, it.kind === 'gem' ? k*1.5 : k, k);
+    }
+    if (shake > 0) { shake = Math.max(0, shake - dt); cam.target.x = shake ? (Math.random()-.5)*shake : 0; cam.target.z = shake ? (Math.random()-.5)*shake : 0; }
+    if (tick) tick(dt);
+  });
+
+  function hud(){
+    camHome(); loadSample('GameHUD');
+    const score = by('scoreLabel'), level = by('levelLabel'), fill = by('healthFill'), hpText = by('healthText'), map = by('minimapFrame');
+    fill.background = '';  // "linear-gradient(...)" là cú pháp CSS, canvas không vẽ được: thay bằng LinearGradient bên dưới
+    const S = 90/22, dot = (size, bg, ring) => { const e = new G.Ellipse(); e.width = e.height = size+'px'; e.isHitTestVisible = false;
+      if (ring) { e.thickness = 2; e.color = bg; } else { e.thickness = 0; e.background = bg; } map.addControl(e); return e; };
+    const arena = dot(20*S, '#E9456088', true); arena.thickness = 1;
+    for (let i = 0; i < 10; i++) { const a = i/10*Math.PI*2, r = new G.Rectangle(); r.width = r.height = '7px'; r.thickness = 0; r.background = '#555';
+      r.left = Math.cos(a)*17*S+'px'; r.top = -Math.sin(a)*17*S+'px'; map.addControl(r); }
+    const dots = items.map(it => ({it, c: dot(it.kind === 'gem' ? 9 : 11, it.kind === 'gem' ? 'gold' : '#F44336')}));
+    const me = dot(14, 'white', true);
+    const flash = () => { const r = new G.Rectangle(); r.thickness = 0; r.background = '#F44336'; r.isHitTestVisible = false; ui.addControl(r);
+      fade(r, .45, (c, left, life) => { c.alpha = left/life*.45; }); };
+    const pop = (text, pos, color) => { const node = new B.TransformNode('pop', scene); node.position.copyFrom(pos);
+      const t = tb(text, 30, color); t.fontWeight = 'bold'; t.outlineWidth = 4; t.outlineColor = '#000'; t.resizeToFit = true; ui.addControl(t); t.linkWithMesh(node);
+      fade(t, .9, (c, left, life) => { c.linkOffsetY = -40 - (1 - left/life)*60; c.alpha = Math.min(1, left*3); if (left < .05) node.dispose(); });
+      setTimeout(() => node.dispose(), 1200); };
+    onPick = it => {
+      it.anim = 'out'; it.after = 'respawn';
+      if (it.kind === 'gem') { st.score += 150; burst(it.m.position, '#FFC93C'); pop('+150', it.m.position, 'gold'); blip(1320, .14); }
+      else { st.hp = Math.max(0, st.hp - 25); burst(it.m.position, '#F44336'); pop('-25', it.m.position, '#FF6B6B'); flash(); shake = .5; blip(120, .35);
+        if (st.hp <= 0) { st.hp = 100; toast('Hết máu! Hồi sinh với 100 máu', '#FF8A80'); } }
+    };
+    let gkey = '';
+    tick = dt => {
+      st.hp = Math.min(100, st.hp + dt*2);
+      fill.width = (st.hp/100).toFixed(3); hpText.text = Math.round(st.hp)+'/100';
+      score.text = 'Score: '+st.score;
+      const lv = 7 + Math.max(0, Math.floor((st.score - 12500)/1000));
+      if (lv > st.level) { st.level = lv; toast('Lên Level '+lv+'!', 'gold'); blip(990, .3); }
+      level.text = 'Level '+st.level;
+      const h = fill.heightInPixels, top = fill.centerY - h/2, k = top.toFixed(1)+'|'+h.toFixed(1);
+      if (h > 0 && k !== gkey) { gkey = k; const lg = new G.LinearGradient(0, top, 0, top + h); lg.addColorStop(0, '#4CAF50'); lg.addColorStop(1, '#66BB6A'); fill.backgroundGradient = lg; }
+      for (const d of dots) { const p = d.it.m.position; d.c.left = p.x*S+'px'; d.c.top = -p.z*S+'px'; d.c.isVisible = d.it.m.isEnabled() && d.it.s > .3; }
+      const cp = cam.position, cr = Math.hypot(cp.x, cp.z) || 1, f = Math.min(1, 21/cr);
+      me.left = cp.x*f*S+'px'; me.top = -cp.z*f*S+'px';
+    };
+  }
+
+  function settings(){
+    camHome(); loadSample('SettingsPanel');
+    by('overlay').isPointerBlocker = true;
+    const vol = by('volSlider'), br = by('brightSlider'), fs = by('fsCb'), vl = by('volLabel'), bl = by('brightLabel');
+    let saved = {vol: st.vol, bright: st.bright};
+    const lab = () => { vl.text = 'Volume · '+Math.round(vol.value); bl.text = 'Brightness · '+Math.round(br.value); };
+    vol.value = st.vol; br.value = st.bright; lab();
+    vol.onValueChangedObservable.add(v => { st.vol = v; lab(); });
+    vol.onPointerUpObservable.add(() => blip(880, .15));
+    br.onValueChangedObservable.add(v => { st.bright = v; light(); lab(); });
+    fs.isChecked = !!document.fullscreenElement;
+    fs.onIsCheckedChangedObservable.add(on => {
+      if (on === !!document.fullscreenElement) return;
+      const fail = () => { fs.isChecked = !!document.fullscreenElement; toast('Trình xem này không cho bật toàn màn hình', '#FFB4A9'); };
+      try { const p = on ? fig.requestFullscreen && fig.requestFullscreen() : document.exitFullscreen && document.exitFullscreen();
+        if (!p) { if (on) fail(); } else p.catch(fail); } catch (e) { fail(); }
+    });
+    by('applyBtn').onPointerClickObservable.add(() => { saved = {vol: st.vol, bright: st.bright}; blip(660); toast('Đã lưu cài đặt', '#A5D6A7'); });
+    by('cancelBtn').onPointerClickObservable.add(() => { vol.value = saved.vol; br.value = saved.bright; toast('Đã trả về giá trị đã lưu'); });
+  }
+  document.addEventListener('fullscreenchange', () => { const c = ui && ui.getControlByName('fsCb'); if (c) c.isChecked = !!document.fullscreenElement; });
+
+  function login(){
+    camHome(); loadSample('LoginForm');
+    by('bg').isPointerBlocker = true;
+    const u = by('userInput'), p = by('passInput'), btn = by('loginBtn'), logo = by('logo'), cb = by('rememberCb');
+    vkb([u, p]);
+    const go = () => {
+      const name = u.text.trim();
+      if (!name) { u.background = '#5A1A2C'; u.placeholderText = 'Hãy nhập username!'; u.placeholderColor = '#FF8FA3'; logo.text = '⚠ Thiếu username'; blip(160, .25); return; }
+      u.background = '#0F3460'; logo.text = '🎮 Chào '+name.slice(0, 16)+'!';
+      btn.background = '#4CAF50'; btn.textBlock.text = 'Đã vào game ✓'; blip(660, .12); setTimeout(() => blip(990, .18), 120);
+      toast('Đăng nhập thành công'+(cb.isChecked ? ' · đã nhớ tài khoản' : ''), '#A5D6A7');
+    };
+    for (const i of [u, p]) i.onKeyboardEventProcessedObservable.add(e => { if (e.key === 'Enter') go(); });
+    u.onTextChangedObservable.add(() => { if (u.text) u.background = '#0F3460'; });
+    btn.onPointerClickObservable.add(go);
+  }
+
+  function confirmBox(){
+    camHome(); loadSample('ConfirmationDialog');
+    const ov = by('overlay'); ov.isPointerBlocker = true;
+    const g = gems[0];
+    g.fixed = true; g.big = 2.2; g.s = 1; g.anim = null; g.m.setEnabled(true); g.m.position.set(0, 2.4, 0);
+    cleanup.push(() => { g.fixed = false; g.big = 1; g.s = 1; g.anim = null; g.m.setEnabled(true); g.m.position.copyFrom(g.home); });
+    const again = G.Button.CreateSimpleButton('again', ''); again.width = '240px'; again.height = '44px'; again.cornerRadius = 6; again.thickness = 0;
+    again.background = '#E0E0E0'; again.color = '#333'; again.fontSize = '17px'; again.verticalAlignment = 1; again.top = '-40px'; again.isVisible = false;
+    ui.addControl(again);
+    const close = del => { ov.isVisible = false; again.textBlock.text = del ? '↺ Hoàn tác' : 'Mở lại hộp thoại'; again.isVisible = true; };
+    by('deleteBtn').onPointerClickObservable.add(() => { g.anim = 'out'; g.after = 'hide'; burst(g.m.position, '#FFC93C'); blip(200, .3); close(true); });
+    by('cancelBtn').onPointerClickObservable.add(() => close(false));
+    again.onPointerClickObservable.add(() => { if (!g.m.isEnabled()) { g.m.setEnabled(true); g.anim = 'in'; } ov.isVisible = true; again.isVisible = false; });
+  }
+
+  function dash(){
+    camHome(); loadSample('GridDashboard');
+    const fmt = {usersValue: v => Math.round(v).toLocaleString('en-US'), ordersValue: v => String(Math.round(v)),
+      revenueValue: v => '$'+Math.round(v).toLocaleString('en-US'), errorsValue: v => v.toFixed(1)+'%'};
+    const goal = {usersValue:1234, ordersValue:567, revenueValue:12345, errorsValue:.2}, cur = {}, ctl = {};
+    for (const k in goal) { cur[k] = 0; ctl[k] = by(k); }
+    const ri = (a, b) => a + Math.floor(Math.random()*(b - a + 1));
+    let acc = 0;
+    tick = dt => {
+      acc += dt;
+      if (acc > 1.4) { acc = 0; goal.usersValue += ri(-6, 9); goal.ordersValue += ri(0, 3); goal.revenueValue += ri(15, 180);
+        goal.errorsValue = Math.min(1.2, Math.max(.1, goal.errorsValue + (Math.random() - .5)*.2)); }
+      for (const k in goal) { cur[k] += (goal[k] - cur[k])*Math.min(1, dt*4); ctl[k].text = fmt[k](cur[k]); }
+    };
+  }
+
+  const panelBox = (w, h) => { const r = new G.Rectangle(); r.width = w; r.height = h; r.background = '#2D2D2D'; r.cornerRadius = 15; r.thickness = 2; r.color = '#555'; return r; };
+  const btn = (text, bg) => { const b = G.Button.CreateSimpleButton('b'+text, text); b.width = '120px'; b.height = '40px'; b.background = bg; b.color = 'white'; b.cornerRadius = 8; b.thickness = 0; b.fontSize = '16px'; return b; };
+  const hrow = h => { const s = new G.StackPanel(); s.isVertical = false; s.height = h; s.spacing = 12; s.horizontalAlignment = 0; return s; };
+
+  function kit(){
+    camHome(); freshUI();
+    const left = panelBox('520px', narrow ? '720px' : '660px');
+    if (!narrow) { left.horizontalAlignment = 0; left.left = '40px'; }
+    ui.addControl(left);
+    const title = tb('Controls', 24, 'white', '40px'); title.verticalAlignment = 0; title.top = '18px'; left.addControl(title);
+    const sv = new G.ScrollViewer(); sv.width = '480px'; sv.height = narrow ? '630px' : '570px'; sv.verticalAlignment = 0; sv.top = '68px';
+    sv.thickness = 0; sv.barColor = '#E94560'; sv.barBackground = '#3a3a3a'; left.addControl(sv);
+    const col = new G.StackPanel(); col.width = '440px'; col.spacing = 4; sv.addControl(col);
+    const head = s => { const t = tb(s, 14, '#BBB', '34px'); t.textHorizontalAlignment = 0; col.addControl(t); };
+
+    head('Button');
+    const r1 = hrow('48px'); col.addControl(r1);
+    for (const [s, c] of [['Play', '#E94560'], ['Apply', '#4CAF50'], ['Cancel', '#666']]) {
+      const b = btn(s, c); b.onPointerClickObservable.add(() => { blip(520); toast('Bấm nút '+s); }); r1.addControl(b);
+    }
+    head('Checkbox');
+    const chk = (label, on, fn) => {
+      const r = hrow('34px'), c = new G.Checkbox(), t = tb(label, 16, 'white');
+      c.width = c.height = '22px'; c.isChecked = on; c.color = '#4CAF50'; c.background = '#1f1f1f';
+      t.width = '360px'; t.textHorizontalAlignment = 0; t.onPointerClickObservable.add(() => { c.isChecked = !c.isChecked; });
+      c.onIsCheckedChangedObservable.add(fn); r.addControl(c); r.addControl(t); col.addControl(r);
+    };
+    chk('Hiệu ứng phát sáng (GlowLayer)', glow.isEnabled, v => { glow.isEnabled = v; });
+    chk('Sàn lưới', ground.isEnabled(), v => ground.setEnabled(v));
+    head('RadioButton · Độ khó');
+    const r2 = hrow('36px'); col.addControl(r2);
+    for (const [s, v] of [['Dễ', .4], ['Thường', 1], ['Khó', 2.6]]) {
+      const rb = new G.RadioButton(), t = tb(s, 16, 'white');
+      rb.group = 'diff'; rb.width = rb.height = '20px'; rb.color = '#E94560'; rb.background = '#1f1f1f'; rb.isChecked = st.spin === v;
+      rb.onIsCheckedChangedObservable.add(on => { if (on) { st.spin = v; blip(400 + v*200, .08); } });
+      t.width = '100px'; t.textHorizontalAlignment = 0; t.onPointerClickObservable.add(() => { rb.isChecked = true; });
+      r2.addControl(rb); r2.addControl(t);
+    }
+    head('Slider · Tốc độ camera tự quay');
+    const sl = new G.Slider(); sl.minimum = 0; sl.maximum = .8; sl.value = cam.autoRotationBehavior.idleRotationSpeed;
+    sl.width = '420px'; sl.height = '30px'; sl.color = '#2196F3'; sl.background = '#555'; sl.thumbColor = 'white'; sl.isThumbCircle = true; sl.horizontalAlignment = 0;
+    sl.onValueChangedObservable.add(v => { cam.autoRotationBehavior.idleRotationSpeed = v; }); col.addControl(sl);
+    head('InputText + Ellipse');
+    const r3 = hrow('72px'); col.addControl(r3);
+    const av = new G.Ellipse(); av.width = av.height = '60px'; av.background = '#E94560'; av.thickness = 0;
+    const ini = tb('BJ', 22, 'white'); ini.fontWeight = 'bold'; av.addControl(ini); r3.addControl(av);
+    const inp = new G.InputText(); inp.width = '340px'; inp.height = '44px'; inp.placeholderText = 'Tên nhân vật…'; inp.placeholderColor = '#777';
+    inp.background = '#1f1f1f'; inp.focusedBackground = '#262626'; inp.color = 'white'; inp.thickness = 1; inp.fontSize = '16px'; r3.addControl(inp);
+    inp.onTextChangedObservable.add(() => { const w = inp.text.trim().split(/\s+/).filter(Boolean); ini.text = w.length ? w.slice(0, 2).map(x => x[0]).join('').toUpperCase() : 'BJ'; });
+
+    const cp = new G.ColorPicker(); cp.value = gemMat.emissiveColor.clone(); cp.width = cp.height = narrow ? '240px' : '280px';
+    cp.onValueChangedObservable.add(c => { gemMat.emissiveColor.copyFrom(c); });
+    if (narrow) { head('ColorPicker · màu pha lê'); cp.horizontalAlignment = 0; col.addControl(cp); }
+    else {
+      const right = panelBox('380px', '470px'); right.horizontalAlignment = 1; right.left = '-40px'; ui.addControl(right);
+      const t2 = tb('ColorPicker', 24, 'white', '40px'); t2.top = '-190px'; right.addControl(t2);
+      const t3 = tb('Đổi màu pha lê trong cảnh', 14, '#BBB', '24px'); t3.top = '-158px'; right.addControl(t3);
+      cp.top = '30px'; right.addControl(cp);
+    }
+    vkb([inp]);
+  }
+
+  function gui3d(){
+    freshUI();
+    const bar = new G.Rectangle(); bar.height = '60px'; bar.verticalAlignment = 0; bar.background = 'rgba(0,0,0,0.6)'; bar.thickness = 0; ui.addControl(bar);
+    bar.addControl(tb('GUI 3D · HolographicButton trên CylinderPanel', 22, 'white'));
+    cam.useAutoRotationBehavior = false;
+    const py = narrow ? 2.9 : 1.5; cam.target = new V3(0, py, 0); cam.alpha = -Math.PI/2; cam.beta = 1.42; cam.radius = narrow ? 12 : 8.5;
+    cam.lowerAlphaLimit = -Math.PI/2 - .45; cam.upperAlphaLimit = -Math.PI/2 + .45; cam.lowerBetaLimit = 1.1;
+    // dời pha lê ra sau panel để không che nút
+    for (const it of items) { if (it.home.z < 2) { it.home.z = 2 + Math.random()*6; it.m.position.copyFrom(it.home); } }
+    const mgr = new G.GUI3DManager(scene);
+    const panel = new G.CylinderPanel(); mgr.addControl(panel);
+    panel.blockLayout = true; panel.margin = .25; panel.rows = narrow ? 4 : 2; panel.position = new V3(0, py, -5);
+    for (const s of ['Chơi', 'Kho đồ', 'Bản đồ', 'Nhiệm vụ', 'Bạn bè', 'Cửa hàng', 'Thành tích', 'Thoát']) {
+      const b = new G.HolographicButton('hb'+s); panel.addControl(b); b.text = s;
+      b.onPointerClickObservable.add(() => { blip(740, .1); toast('Đã chọn: '+s); });
+    }
+    panel.blockLayout = false;
+    cleanup.push(() => {
+      mgr.dispose(); cam.lowerAlphaLimit = cam.upperAlphaLimit = null; cam.lowerBetaLimit = .01;
+      cam.useAutoRotationBehavior = true; cam.autoRotationBehavior.idleRotationSpeed = .12; cam.autoRotationBehavior.idleRotationWaitTime = 2500;
+    });
+  }
+
+  builders = {'hud': hud, 'tuy-chon': settings, 'dang-nhap': login, 'hop-thoai': confirmBox, 'so-lieu': dash, 'bo-control': kit, 'gui-3d': gui3d};
+  const measure = () => { const n = fig.clientWidth < 700; if (n !== narrow) { narrow = n; return true; } return false; };
+  measure();
+  const ro = new ResizeObserver(() => { engine.resize(); if (measure() && current) builders[current](); else fitUI(); });
+  ro.observe(fig);
+  engine.runRenderLoop(() => scene.render());
+  scene.executeWhenReady(() => load.remove());
+  show(location.hash.slice(1));
+}
+}
+</script>
+</body>
+</html>
